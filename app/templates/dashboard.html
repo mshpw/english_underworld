@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Рабочий стол</h1>
+<p class="intro">Профиль · {{ profile.display_name }}</p>
+<div class="folders">
+  <article class="folder"><span class="tab">Академия</span>
+    <h2>Подготовка<br>к допросу</h2><p>Изучено модулей: {{ profile.completed_lessons }} из {{ academy.available }}. Общий прогресс — {{ academy.percent }}%.</p>
+    {% if academy.recommended %}
+    <form method="post" action="{{ url_for('submit', skill=academy.recommended.module.skill, action='begin') }}">
+      <button>Следующий урок · {{ academy.recommended.module.title }}</button>
+    </form>
+    {% else %}<p>Все доступные модули изучены.</p>{% endif %}
+    <a class="action" href="{{ url_for('academy') }}">Открыть Academy</a>
+  </article>
+  <article class="folder case"><span class="tab">Материалы дела</span>
+    {% set next = progression.next_mission %}
+    {% if next %}<h2 lang="en">{{ next.mission.title }}</h2><p>{{ mission_labels[next.status] }}</p>
+    {% if next.missing %}<p>Для открытия:</p><ul>{% for check in next.missing %}
+    <li>{% if check.rule.kind == 'skill' %}<a href="{{ url_for('study', skill=check.rule.key) }}">{{ check.label }}</a>
+    {% else %}{{ check.label }}{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p><a class="action" href="{{ url_for('dossier', slug=next.mission.slug) }}">Открыть досье миссии</a></p>{% endif %}
+    {% else %}<h2>Архив дел</h2><p>Новых миссий пока нет.</p>{% endif %}
+    <a class="action" href="{{ url_for('story') }}">Открыть Story Mode</a>
+  </article>
+</div>
+<h2 class="section-title">Сводка профиля</h2>
+<dl class="stats">
+  <div><dt>Изучено языковых навыков</dt><dd>{{ profile.completed_lessons }}</dd></div>
+  <div><dt>Завершено миссий</dt><dd>{{ profile.completed_missions }}</dd></div>
+  <div><dt>Записей в словаре</dt><dd>{{ profile.vocabulary_size }}</dd></div>
+  <div><dt>Опыт</dt><dd>{{ progression.xp }} XP</dd></div>
+  <div><dt>Освоено на практике</dt><dd>{{ progression.mastered }}</dd></div>
+</dl>
+<h2 class="section-title">Результаты итоговых тестов</h2>
+{% for title, number, score in academy.results %}
+<p>{{ title }} · попытка {{ number }} · <strong>{{ score }}%</strong></p>
+{% else %}<p>Завершённых тестов пока нет.</p>{% endfor %}
+<section class="panel"><h2>Последний разбор английского</h2>
+{% if latest %}
+<p>{{ latest.conversation.mission.title }} · {{ 'Демонстрационный Mock' if latest.mode == 'mock' else 'OpenAI' }} ·
+{{ latest.language_score|string + '/100' if latest.language_score is not none else 'Недостаточно данных для общего балла' }}</p>
+{% for key, n in frequent %}<p>{{ error_labels[key] }} · {{ n }}</p>{% endfor %}
+{% if trend is not none %}<p>Изменение по той же миссии и критериям · {{ '%+d'|format(trend) }} баллов.</p>{% endif %}
+{% set lessons = latest.details.analysis.recommended_lesson_ids %}
+{% if lessons %}<a href="{{ url_for('study', skill=lessons[0]) }}">Повторить · {{ modules[lessons[0]].title }}</a>{% endif %}
+<p><a class="action" href="{{ url_for('case_report', cid=latest.conversation_id) }}?report_id={{ latest.id }}">Последний отчёт</a></p>
+{% else %}<p>Завершите расследование и запустите анализ на странице итогов.</p>{% endif %}</section>
+{% endblock %}
+

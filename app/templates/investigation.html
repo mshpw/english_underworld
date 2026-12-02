@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block scripts %}<script defer src="{{ url_for('static', path='scene.js') }}"></script>{% endblock %}
+{% block content %}
+<p class="intro case-path">{{ state.run.campaign }} · {{ state.case.chapter }}</p>
+<h1 lang="en">{{ title }}</h1>
+<div id="investigation">
+{% if state.run.outcome %}
+<article class="panel verdict">
+  <span class="tab">Дело завершено</span><h2 lang="en">{{ state.run.outcome }}</h2>
+  <p>{{ state.case.consequences[state.run.outcome][0] }}</p>
+  <dl class="stats">
+    <div><dt>Улик</dt><dd>{{ state.clues|length }}</dd></div>
+    <div><dt>Взаимодействий</dt><dd>{{ state.run.revision }}</dd></div>
+    <div><dt>Получено</dt><dd>{{ xp }} XP</dd></div>
+  </dl>
+  <h3>Следующий шаг</h3><p>{{ state.case.consequences[state.run.outcome][1] }}</p>
+  <a class="action" href="{{ url_for('case_report', cid=state.run.conversation_id) }}">Досье расследования и анализ английского</a>
+  <a class="action" href="{{ url_for('dashboard') }}">Вернуться на Dashboard</a>
+</article>
+{% else %}
+<p class="case-intro">{{ state.case.scene.introduction }}</p>
+{% endif %}
+<div class="case-layout">
+<section class="panel dialogue">
+  <span class="tab">{{ 'Стенограмма' if state.run.outcome else 'На линии' }}</span>
+  <h2>{{ state.case.scene.title }}</h2>
+  <p>Режим диалога · {{ 'Live AI · OpenAI' if provider_mode == 'openai' else 'Mock · локальный' }}</p>
+  {% if key_missing %}<p role="status">Для Live AI нужен ключ на сервере. Автономный режим доступен с LLM_PROVIDER=mock.</p>{% endif %}
+  <div class="transcript" tabindex="0" aria-label="История разговора">
+  {% for msg in state.run.conversation.messages %}
+    <article id="line-{{ msg.id }}" class="line {{ msg.role }}"><b>{{ 'Вы' if msg.role == 'player' else state.witness }}</b><p lang="en">{{ msg.body }}</p>
+    {% if msg.role == 'npc' %}<details><summary>Сохранить выражение</summary>
+    <form method="post" action="{{ url_for('add_dialogue_word', mid=msg.id) }}">
+    <label>Слово или фраза из реплики <input required name="term" maxlength="160" lang="en"></label>
+    <label>Свой перевод, если известен <input name="translation" maxlength="240"></label>
+    <button>В словарь</button></form></details>
+    {% if request.query_params.get('saved') == msg.id|string %}<p role="status">Выражение сохранено.</p>{% endif %}{% endif %}</article>
+  {% endfor %}
+  </div>
+  {% if not state.run.outcome %}
+  <form method="post" action="{{ url_for('send_message', slug=slug) }}" class="turn-form">
+    <input type="hidden" name="revision" value="{{ state.run.revision }}">
+    <label for="message">Ваша реплика на английском</label>
+    <textarea id="message" name="message" rows="3" maxlength="800" required lang="en"></textarea>
+    <button>Отправить</button><span class="send-status" role="status"></span>
+  </form>
+  {% if state.hint and hint_seen %}<p class="hint">{{ state.hint }}</p>
+  {% elif state.hint %}<form class="hint-form" method="post" action="{{ url_for('reveal_hint', slug=slug) }}">
+    <input type="hidden" name="revision" value="{{ state.run.revision }}">
+    <button>Подсказка по конструкции</button></form>{% endif %}
+  {% if state.ready %}
+  <form class="note" method="post" action="{{ url_for('finish_call', slug=slug) }}">
+    <p>Основные сведения собраны. Можно уточнить детали или закончить звонок.</p>
+    <input type="hidden" name="revision" value="{{ state.run.revision }}"><button>Завершить расследование</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</section>
+<section class="panel goals">
+  <span class="tab">{{ 'Итоги' if state.run.outcome else 'Расследование идёт' }}</span>
+  <h2>Цели</h2>
+  {% for optional, label in [(false,'Обязательные'),(true,'Дополнительные')] %}
+  <h3>{{ label }}</h3><ul>{% for obj in state.case.objectives if obj.optional == optional %}
+    <li>{% if obj.fact in state.clues %}<strong aria-label="Выполнено">✓</strong>{% else %}<span aria-label="Не выполнено">○</span>{% endif %} {{ obj.label }}</li>
+  {% endfor %}</ul>{% endfor %}
+  <p class="note">Взаимодействий · {{ state.run.revision }}</p>
+</section>
+</div>
+<section class="panel notebook"><h2>Журнал улик · {{ state.clues|length }}</h2>
+{% for clue in state.clues.values() %}
+<article><h3>{{ clue.title }}</h3><p>{{ clue.description }}</p>
+<small><a href="#line-{{ clue.source_message_id }}">{{ state.witness }} · реплика в стенограмме</a> · {{ clue.discovered_at.strftime('%d.%m.%Y %H:%M') }} UTC</small></article>
+{% else %}<p>Здесь появятся сведения, которые подтвердит свидетель.</p>{% endfor %}
+</section>
+</div>
+{% endblock %}
+

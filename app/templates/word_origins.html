@@ -1,0 +1,12 @@
+{% macro origins(word, sources, cases, modules) %}
+{% for origin in word.origins %}
+<p><strong>{{ sources[origin.source] }}</strong>
+{% if origin.lesson and origin.lesson.slug in modules %} · <a href="{{ url_for('study', skill=origin.lesson.slug) }}?section=theory#lexicon">{{ origin.lesson.title }}</a>{% endif %}
+{% if origin.mission_id in cases %}
+ · {% if origin.report_id %}<a href="{{ url_for('case_report', cid=cases[origin.mission_id]) }}?report_id={{ origin.report_id }}">Исходный отчёт</a>
+ {% else %}<a href="{{ url_for('investigation', slug=origin.mission.slug) }}#line-{{ origin.message_id }}">Реплика свидетеля</a>{% endif %}
+{% endif %}</p>
+{% if origin.example and origin.example != origin.context %}<p lang="en">{{ origin.example }}</p>{% endif %}
+<p>Контекст · {{ origin.context }}</p>
+{% else %}<p>Ранее сохранено. Исходный контекст отсутствует.</p>{% endfor %}
+{% endmacro %}

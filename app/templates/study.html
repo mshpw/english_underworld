@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}{{ module.title }}{% endblock %}
+{% block scripts %}<script defer src="{{ url_for('static', path='builder.js') }}"></script>{% endblock %}
+{% macro action(name) %}{{ url_for('submit', skill=module.skill, action=name) }}{% endmacro %}
+{% macro feedback(item, answer, correct) %}
+<div class="feedback {{ 'right' if correct else 'wrong' }}">
+  <strong>{{ 'Верно' if correct else 'Пока неверно' }}</strong> · ваш ответ: <span lang="en">{{ answer }}</span>
+  <p>Образец: <b lang="en">{{ item.answers[0] }}</b></p>
+  <p>{{ item.explanation }}</p><p>{{ module.rules[item.rule - 1].formula }} · <a href="{{ url_for('study', skill=module.skill) }}?section=theory#rule-{{ item.rule }}">Правило «{{ module.rules[item.rule - 1].title }}»</a></p>
+</div>
+{% endmacro %}
+{% macro question(item) %}
+<fieldset><legend>{{ item.prompt }}</legend>
+{% if item.kind == 'choice' %}
+  {% for option in item.options %}<label class="choice"><input type="radio" name="answer" value="{{ option }}" required> <span lang="en">{{ option }}</span></label>{% endfor %}
+{% else %}
+  {% if item.kind == 'builder' %}<p class="word-bank" lang="en">{% for word in item.options %}<span>{{ word }}</span> {% endfor %}</p>{% endif %}
+  <label>{{ {'builder':'Составьте фразу из этих слов', 'blank':'Пропущенное слово', 'translation':'Ваш перевод', 'correction':'Исправленная фраза'}[item.kind] }}
+    <input type="text" name="answer" lang="en" maxlength="400" autocomplete="off" required>
+  </label>
+{% endif %}</fieldset>
+{% endmacro %}
+{% block content %}
+<p><a href="{{ url_for('academy') }}">Все модули Academy</a></p>
+<h1 class="lesson-title" lang="en">{{ module.title }}</h1><p class="intro">{{ module.purpose }}</p>
+{% set percent = state.progress.completion_percent if state.progress else 0 %}
+<p>{{ statuses[state.progress.status if state.progress else 'NOT_STARTED'] }} · Прогресс {{ percent }}%</p>
+<progress aria-label="Прогресс модуля" value="{{ percent }}" max="100"></progress>
+<div class="lesson-tabs" aria-label="Разделы урока">
+{% for key, title in [('theory','Теория и лексика'),('practice','Практика'),('exam','Итоговый тест')] %}
+  {% if key == section or (key == 'exam' and section == 'result') %}<strong aria-current="step">{{ title }}</strong>
+  {% elif key == 'theory' or (key == 'practice' and state.progress and state.progress.material_read) or (key == 'exam' and state.attempt) %}
+    <a href="?section={{ key }}">{{ title }}</a>
+  {% else %}<span>{{ title }}</span>{% endif %}
+{% endfor %}
+</div>
+{% if section == 'theory' %}
+<h2>Теория и лексика</h2>
+{% for rule in module.rules %}
+<article class="panel" id="rule-{{ loop.index }}"><h3>{{ rule.title }}</h3><p>{{ rule.theory }}</p>
+<p class="formula">{{ rule.formula }}</p>
+<p><b lang="en">{{ rule.example }}</b><br>{{ rule.translation }}</p>
+<details><summary>Типичная ошибка</summary><p><s lang="en">{{ rule.mistake }}</s><br>{{ rule.correction }}</p></details></article>
+{% endfor %}
+<h2 id="lexicon">Словарь модуля</h2><dl class="lexicon">{% for term, meaning in module.vocabulary %}
+<div><dt lang="en">{{ term }}</dt><dd>{{ meaning }}<p lang="en">{{ examples[term] }}</p>
+<form method="post" action="{{ url_for('add_lesson_word', skill=module.skill, index=loop.index0) }}">
+<button>В словарь</button>{% if request.query_params.get('saved') == loop.index0|string %} Сохранено{% endif %}
+</form></dd></div>{% endfor %}</dl>
+<form method="post" action="{{ action('read') }}"><button>Материал изучен · перейти к практике</button></form>
+{% elif section == 'practice' %}
+<h2>Практика</h2><p>Решено {{ state.solved|length }} из {{ module.practice|length }}. Каждое задание можно повторить.</p>
+{% for item in module.practice %}
+{% set last = state.latest.get(item.key) %}
+<article class="panel exercise" id="task-{{ item.key }}">
+<p class="tab">Задание {{ loop.index }}{% if item.key in state.solved %} · зачтено{% endif %}</p>
+<form method="post" action="{{ action('practice') }}">
+  <input type="hidden" name="key" value="{{ item.key }}">
+  <input type="hidden" name="previous" value="{{ last.id if last else 0 }}">
+  {{ question(item) }}<button>Проверить ответ</button>
+</form>
+{% if last %}{{ feedback(item, last.answer, last.correct) }}{% endif %}
+</article>
+{% endfor %}
+<h2>Итоговый тест</h2><p>{{ module.exam|length }} заданий. Для зачёта нужно не менее 80%.</p>
+{% if state.attempt and state.attempt.score is none %}<a class="action" href="?section=exam">Продолжить тест</a>
+{% elif state.ready %}<form method="post" action="{{ action('start-exam') }}"><input type="hidden" name="previous" value="{{ state.attempt.number if state.attempt else 0 }}"><button>Начать тест</button></form>
+{% else %}<p>Решите все тренировочные задания, чтобы перейти к тесту.</p>{% endif %}
+{% elif section == 'exam' %}
+{% set attempt = state.attempt %}
+<h2>Итоговый тест</h2>
+<p>Попытка {{ attempt.number }} · вопрос {{ attempt.answers|length + 1 }} из {{ module.exam|length }}</p>
+{% if attempt.answers %}{% set prev = attempt.answers[-1] %}
+{{ feedback(module.exam[attempt.answers|length - 1], prev.answer, prev.correct) }}{% endif %}
+{% set item = module.exam[attempt.answers|length] %}
+<form class="panel" method="post" action="{{ action('answer') }}">
+  <input type="hidden" name="number" value="{{ attempt.number }}"><input type="hidden" name="key" value="{{ item.key }}">
+  {{ question(item) }}<button>Сохранить ответ</button>
+</form>
+{% else %}
+<h2>Результат · {{ state.attempt.score }}%</h2>
+<p>Попытка {{ state.attempt.number }} · {{ 'Тест зачтён' if state.attempt.score >= 80 else 'Для зачёта нужно 80%' }}.
+Лучший результат · {{ state.progress.best_score }}%.
+{% if state.progress.completed_at %}Модуль изучен {{ state.progress.completed_at.strftime('%d.%m.%Y') }}.{% endif %}</p>
+{% for row in state.attempt.answers %}{% set item = module.exam[loop.index0] %}
+<article class="panel"><h3>{{ item.prompt }}</h3>{{ feedback(item, row.answer, row.correct) }}</article>
+{% endfor %}
+<form class="retry" method="post" action="{{ action('start-exam') }}">
+<input type="hidden" name="previous" value="{{ state.attempt.number }}"><button>Пройти тест ещё раз</button></form>
+{% endif %}
+{% endblock %}
+

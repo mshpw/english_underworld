@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Learning Report{% endblock %}
+{% block content %}
+<h1 lang="en">Learning Report</h1><p class="intro">Результаты анализа английского</p>
+{% for run in cases %}<p><a class="action" href="{{ url_for('case_report', cid=run.conversation_id) }}">Досье · {{ run.conversation.mission.title }}</a></p>{% endfor %}
+{% for entry in reports %}<article class="panel"><h2>Отчёт за {{ entry.created_at.strftime('%d.%m.%Y') }}</h2>
+{% if entry.conversation_id %}
+<a href="{{ url_for('case_report', cid=entry.conversation_id) }}?report_id={{ entry.id }}">{{ entry.conversation.mission.title }} · {{ 'Демонстрационный Mock' if entry.mode == 'mock' else 'OpenAI' }}</a>
+{% endif %}
+<p>Языковой балл · {{ entry.language_score|string + '/100' if entry.language_score is not none else 'Недостаточно данных' }}</p>
+<p>Коммуникация · {{ entry.communication_score|string + '/100' if entry.communication_score is not none else 'Недостаточно данных' }}</p>
+<p>{{ entry.feedback }}</p></article>{% else %}
+<section class="panel"><h2>Отчётов пока нет</h2><p>После анализа реплик здесь появятся оценки английского и достижения цели разговора.</p></section>{% endfor %}
+{% endblock %}
+

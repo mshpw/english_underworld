@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "word_origins.html" import origins with context %}
+{% block title %}Practice Vocabulary{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('vocabulary') }}">Личный словарь</a></p>
+<h1>Повторение слов</h1>
+{% if word %}<article class="panel"><p>Вспомните значение</p><h2 lang="en">{{ word.term }}</h2>
+{% if answer %}<p><strong>{{ word.translation or 'Перевод предстоит уточнить' }}</strong></p>
+{{ origins(word, sources, cases, modules) }}
+<form method="post" action="{{ url_for('change_word', item_id=word.id, action='review') }}">
+<input type="hidden" name="revision" value="{{ word.revision }}">
+{% for value, label in [('forgot','Не помню'),('repeat','Нужно повторить'),('know','Знаю')] %}
+<button name="rating" value="{{ value }}">{{ label }}</button>{% endfor %}</form>
+{% else %}<a class="action" href="{{ url_for('practice_words') }}?card={{ word.id }}&amp;answer=true">Показать ответ</a>{% endif %}</article>
+{% else %}<section class="panel"><h2>Карточек для повторения пока нет</h2><p>Добавьте слово из урока или верните изученное слово в повторение.</p></section>{% endif %}
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Academy{% endblock %}
+{% block content %}
+<h1 lang="en">Academy</h1><p class="intro">Подготовка к опросу свидетеля · от фактов к вопросам.</p>
+{% for card in cards %}
+<article class="panel module-card">
+  <div class="module-meta"><span class="tab">Модуль {{ '%02d'|format(loop.index) }}</span><span>{{ statuses[card.status] }}</span></div>
+  <h2 lang="en">{{ card.module.title }}</h2>
+  <p>{{ card.module.summary }} {{ card.module.purpose }}</p>
+  {% for slug, title in opportunities[card.module.skill] %}
+  <p>Навык нужен для дела <a href="{{ url_for('story') }}#{{ slug }}" lang="en">{{ title }}</a>.</p>
+  {% endfor %}
+  <label>Прогресс · {{ card.percent }}% <progress value="{{ card.percent }}" max="100"></progress></label>
+  <p>Лучший результат · {% if card.progress and card.progress.best_score is not none %}{{ card.progress.best_score }}%{% else %}тест ещё не завершён{% endif %}</p>
+  <form method="post" action="{{ url_for('submit', skill=card.module.skill, action='begin') }}">
+    <button>{{ {'NOT_STARTED':'Начать модуль', 'IN_PROGRESS':'Продолжить обучение'}.get(card.status, 'Открыть изученный модуль') }}</button>
+  </form>
+</article>
+{% endfor %}
+{% endblock %}
+

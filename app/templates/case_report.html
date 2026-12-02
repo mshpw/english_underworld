@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Досье · {{ state.progress.mission.title }}{% endblock %}
+{% block content %}
+<h1>{{ state.progress.mission.title }}</h1><p class="intro">Итоговое досье · {{ state.run.campaign }}</p>
+<section class="panel"><h2>Расследование · {{ state.run.outcome }}</h2>
+<p>{{ state.case.consequences[state.run.outcome][0] }} {{ state.case.consequences[state.run.outcome][1] }}</p>
+<p>Опыт за дело · {{ xp }} XP. Доверие свидетеля · {{ state.relationship.trust }}.</p>
+<details><summary>Улики и выполненные цели</summary><ul>
+{% for clue in state.clues.values() %}<li>{{ clue.title }} · {{ clue.description }}</li>{% endfor %}</ul>
+<ul>{% for obj in state.case.objectives if obj.fact in state.clues %}<li>{{ obj.label }}</li>{% endfor %}</ul></details>
+<a href="{{ url_for('investigation', slug=slug) }}">Стенограмма звонка</a></section>
+<section class="panel"><h2>Английский в деле</h2>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if can_evaluate %}
+<p>{{ 'Демонстрационный разбор работает локально. За него не начисляется XP.' if mode == 'mock' else 'Анализ передаст выбранные реплики и ответы свидетеля в OpenAI. Запрос расходует баланс API.' }}</p>
+<form method="post" action="{{ url_for('analyze', cid=cid) }}"><button>{{ 'Повторить анализ' if error else 'Запустить анализ' }}</button></form>
+{% endif %}
+{% if entry %}{% set d = entry.details %}{% set a = d.analysis %}
+<p>{{ 'Демонстрационный Mock' if entry.mode == 'mock' else 'Оценка OpenAI' }} · {{ entry.created_at.strftime('%d.%m.%Y %H:%M') }} UTC</p>
+<p>Рассмотрено реплик · {{ a.analyzed_message_ids|length }} из {{ d.total_turns }}. {{ entry.feedback }}</p>
+<h3>Language Score · {{ entry.language_score|string + '/100' if entry.language_score is not none else 'Недостаточно данных' }}</h3>
+<p>{% for category, weight in weights.items() %}{{ labels[category] }} {{ weight }}%{{ ', ' if not loop.last else '.' }}{% endfor %} Ясность и понимание учитываются отдельно.</p>
+<details><summary>Как считается балл</summary><p>Минимум разных реплик для категории · {{ min_samples }}.
+Каждый подтверждённый пример даёт 100 за выполнение критерия, 50 за частичное выполнение или 0 при явном затруднении.
+Балл категории — среднее. Для понимания требуется связь с конкретными словами свидетеля.</p></details>
+{% for group in a.assessments %}{% set s = d.scores[group.category] %}
+<details><summary>{{ labels[group.category] }} · {{ s|string + '/100' if s is not none else 'Недостаточно данных' }}</summary>
+{% for obs in group.observations %}<p><a href="{{ url_for('investigation', slug=slug) }}#line-{{ obs.message_id }}" lang="en">{{ obs.quote }}</a> · {{ obs.points }}/100. {{ obs.explanation_ru }}{% if obs.prior_npc_quote %} Свидетель ранее сказал «{{ obs.prior_npc_quote }}».{% endif %}</p>{% else %}<p>Подтверждённых наблюдений нет.</p>{% endfor %}</details>{% endfor %}
+{% for title, items in [('Сильные стороны', a.strengths), ('Что закрепить', a.weaknesses)] %}{% if items %}
+<h3>{{ title }}</h3><ul>{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}{% endfor %}
+{% macro finding(e) %}
+{% set parts = e.original_text.partition(e.error_fragment) %}
+<article><p lang="en">{{ parts[0] }}<mark>{{ parts[1] }}</mark>{{ parts[2] }}</p>
+{% if e.corrected_text %}<p lang="en">→ {{ e.corrected_text }}</p>{% endif %}
+<p>{{ e.explanation_ru }} {{ e.grammar_rule }}</p><p lang="en">{{ e.additional_example }}</p>
+<p>Влияние на общение · {{ {'none':'смысл сохранился','minor':'небольшое затруднение','significant':'смысл трудно восстановить'}[e.communication_impact] }}.</p>
+{% if e.related_skill_id %}<a href="{{ url_for('study', skill=e.related_skill_id) }}">{{ modules[e.related_skill_id].title }}</a>{% endif %}</article>
+{% endmacro %}
+<h3>Объективные ошибки · {{ d.objective_count }}</h3>
+{% for e in a.detected_errors if e.feedback_type in objective_types %}{{ finding(e) }}{% endfor %}
+{% for key, n in d.recurring_error_patterns.items() %}<p>Повторяется · {{ error_labels[key] }} в {{ n }} репликах.</p>{% endfor %}
+{% for kind, title in [('ambiguity', 'Неоднозначные формулировки'), ('style_suggestion', 'Стилистические рекомендации')] %}
+{% for e in a.detected_errors if e.feedback_type == kind %}{% if loop.first %}<h3>{{ title }}</h3>{% endif %}{{ finding(e) }}{% endfor %}{% endfor %}
+<h3>Практическое применение</h3>
+{% for skill, review in d.skill_review.items() %}<p>{{ modules[skill].title }} · возможностей по сценарию {{ review.opportunities }},
+корректных применений по разбору {{ review.correct|length }}, с подсказкой {{ review.assisted|length }}{% if review.unknown_help %}, без записи о подсказке {{ review.unknown_help|length }}{% endif %}.</p>{% endfor %}
+{% if d.mastered %}{% for skill in d.mastered %}<p>Подтверждено в игре · {{ modules[skill].title }} · +{{ mastery_xp }} XP</p>{% endfor %}
+{% else %}<p>Новых подтверждений MASTERED в этом разборе нет.</p>{% endif %}
+{% if a.recommended_lesson_ids or a.recommended_practice %}<h3>План практики</h3>
+<ul>{% for item in a.recommended_practice %}<li>{{ item }}</li>{% endfor %}</ul>
+{% for skill in a.recommended_lesson_ids %}<p><a href="{{ url_for('study', skill=skill) }}">Повторить · {{ modules[skill].title }}</a></p>{% endfor %}{% endif %}
+{% for word in a.suggested_vocabulary %}{% if loop.first %}<h3>Слова из звонка</h3>{% endif %}
+<p><strong lang="en">{{ word.term }}</strong> · {{ word.translation_ru }}. {{ word.reason_ru }}</p>
+<p lang="en">{{ word.context }}<br>{{ word.example }}</p>
+<form method="post" action="{{ url_for('save_word', rid=entry.id, index=loop.index0) }}"><button>Сохранить «{{ word.term }}» в словарь</button></form>{% endfor %}
+{% if a.suggested_vocabulary %}<form method="post" action="{{ url_for('save_all_words', rid=entry.id) }}"><button>Сохранить все предложенные слова</button></form>{% endif %}
+{% endif %}</section>
+{% endblock %}

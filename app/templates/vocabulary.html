@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "word_origins.html" import origins with context %}
+{% block title %}Vocabulary{% endblock %}
+{% block content %}
+<h1>Личный словарь</h1>
+{% if counts.total %}
+<dl class="stats">{% for key, label in [('total','Всего'),('NEW','Новые'),('LEARNING','В процессе'),('LEARNED','Изучены')] %}
+<div><dt>{{ label }}</dt><dd>{{ counts[key] }}</dd></div>{% endfor %}</dl>
+{% if counts.pending %}<p><a class="action" href="{{ url_for('practice_words') }}">Повторить слова · {{ counts.pending }}</a></p>{% endif %}
+<form class="panel" method="get" action="{{ url_for('vocabulary') }}">
+<label>Слово или перевод <input type="search" name="q" maxlength="160" value="{{ q }}"></label>
+<label>Статус <select name="status"><option value="">Все статусы</option>{% for key, name in statuses.items() %}<option value="{{ key }}" {% if status == key %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+<label>Источник <select name="source"><option value="">Все источники</option>{% for key, name in sources.items() %}<option value="{{ key }}" {% if source == key %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+<button>Найти</button> <a href="{{ url_for('vocabulary') }}">Сбросить</a></form>
+{% for word in words %}<article class="panel" id="word-{{ word.id }}">
+<h2 lang="en">{{ word.term }}</h2><p>{{ word.translation or 'Перевод предстоит уточнить' }} · {{ statuses[word.status] }}</p>
+{{ origins(word, sources, cases, modules) }}
+{% if word.added_at %}<small>Добавлено {{ word.added_at.strftime('%d.%m.%Y') }}</small>{% endif %}
+{% if word.last_reviewed_at %}<small> · Последнее повторение {{ word.last_reviewed_at.strftime('%d.%m.%Y %H:%M') }} UTC</small>{% endif %}
+{% if not word.translation %}<form method="post" action="{{ url_for('change_word', item_id=word.id, action='translate') }}">
+<input type="hidden" name="revision" value="{{ word.revision }}"><label>Добавить перевод <input required maxlength="240" name="translation"></label><button>Сохранить перевод</button></form>{% endif %}
+<form method="post" action="{{ url_for('change_word', item_id=word.id, action='status') }}">
+<input type="hidden" name="revision" value="{{ word.revision }}"><label>Статус изучения <select name="status">{% for key, name in statuses.items() %}
+<option value="{{ key }}" {% if key == word.status %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label><button>Изменить статус</button></form>
+<details><summary>Удалить запись</summary><form method="post" action="{{ url_for('change_word', item_id=word.id, action='delete') }}">
+<input type="hidden" name="revision" value="{{ word.revision }}"><button>Удалить «{{ word.term }}» из словаря</button></form></details>
+</article>{% else %}<p>По этим условиям ничего не найдено.</p>{% endfor %}
+{% else %}<section class="panel"><h2>Словарь пока пуст</h2><p>Сохраните слово из Academy, реплики свидетеля или языкового отчёта.</p><a href="{{ url_for('academy') }}">Открыть Academy</a></section>{% endif %}
+{% endblock %}
+

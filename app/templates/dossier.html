@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ access.mission.title }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('story') }}">Вернуться в Story Mode</a></p>
+<h1 lang="en">{{ access.mission.title }}</h1><p class="intro">{{ access.chapter }} · {{ mission_labels[access.status] }}</p>
+<article class="panel"><h2>Досье миссии</h2><p>{{ access.mission.summary }}</p>
+{% if run %}<a class="action" href="{{ url_for('investigation', slug=access.mission.slug) }}">{{ 'Открыть итоги' if run.outcome else 'Продолжить разговор' }}</a>
+{% elif access.status == 'COMPLETED' %}<p>Дело завершено в прежней версии. Стенограмма новой сцены отсутствует.</p>
+{% elif playable %}<form method="post" action="{{ url_for('begin_call', slug=access.mission.slug) }}"><button>Ответить на звонок</button></form>
+{% else %}<p>Материалы сцены готовятся.</p>{% endif %}</article>
+{% endblock %}
+

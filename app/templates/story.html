@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Story Mode{% endblock %}
+{% block content %}
+<h1 lang="en">Story Mode</h1>
+{% for access in missions %}
+<article class="panel" id="{{ access.mission.slug }}">
+  <div class="module-meta"><span class="tab">{{ access.chapter }}</span><strong>{{ mission_labels[access.status] }}</strong></div>
+  <h2 lang="en">{{ access.mission.title }}</h2><p>{{ access.mission.summary }}</p>
+  <h3>Условия доступа</h3>
+  <ul class="requirements">
+  {% for check in access.checks %}
+    <li>{% if check.rule.kind == 'skill' %}<a href="{{ url_for('study', skill=check.rule.key) }}">{{ check.label }}</a>
+        <small>Нужно: {{ levels[check.rule.minimum] }} · Сейчас: {{ levels[check.current] }}</small>
+        {% else %}{{ check.label }}{% endif %}
+        <strong>{{ 'Выполнено' if check.met else 'Требуется' }}</strong></li>
+  {% else %}<li>Предварительных условий нет.</li>{% endfor %}
+  </ul>
+  {% if access.status != 'LOCKED' %}<a class="action" href="{{ url_for('dossier', slug=access.mission.slug) }}">Открыть досье</a>{% endif %}
+</article>
+{% else %}<p>Дел в архиве пока нет.</p>{% endfor %}
+{% endblock %}
+

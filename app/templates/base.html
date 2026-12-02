@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · English Underworld</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+  <script defer src="{{ url_for('static', path='nav.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body>
+  <a class="skip" href="#content">К содержанию</a>
+  <aside>
+    <a class="brand" href="{{ url_for('dashboard') }}" lang="en">English<br><em>Underworld</em></a>
+    <button id="nav-toggle" aria-controls="sections" aria-expanded="true" hidden>Разделы</button>
+    <nav id="sections" aria-label="Основная навигация">
+      {% for route, label in [('dashboard','Dashboard'),('academy','Academy'),('story','Story Mode'),('vocabulary','Vocabulary'),('report','Learning Report')] %}
+      <a lang="en" href="{{ url_for(route) }}" {% if request.scope.route.name == route or (route == 'academy' and request.scope.route.name == 'study') or (route == 'story' and request.scope.route.name in ('dossier','investigation')) %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </aside>
+  <main id="content">
+    <header><span>Greybridge</span><span>Детективное агентство</span></header>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
+
