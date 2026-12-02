@@ -2,19 +2,24 @@
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <h1>Рабочий стол</h1>
-<p class="intro">Профиль · {{ profile.display_name }}</p>
+<p class="intro">Профиль · {{ user.display_name }}</p>
+<section class="panel">
+  <h2>Следующее действие</h2>
+  <p>{{ action.reason }}</p>
+  <a class="action" href="{{ url_for(action.route, **action.params) }}">{{ action.label }}</a>
+</section>
 <div class="folders">
   <article class="folder"><span class="tab">Академия</span>
-    <h2>Подготовка<br>к допросу</h2><p>Изучено модулей: {{ profile.completed_lessons }} из {{ academy.available }}. Общий прогресс — {{ academy.percent }}%.</p>
-    {% if academy.recommended %}
-    <form method="post" action="{{ url_for('submit', skill=academy.recommended.module.skill, action='begin') }}">
-      <button>Следующий урок · {{ academy.recommended.module.title }}</button>
-    </form>
-    {% else %}<p>Все доступные модули изучены.</p>{% endif %}
+    <h2>Подготовка<br>к допросу</h2>
+    <p>Изучено модулей: {{ learned }} из {{ modules|length }}.
+      Доля изученных модулей — {{ (100 * learned / (modules|length))|round|int if modules else 0 }}%.</p>
+    {% if learned == modules|length %}<p>Все доступные модули изучены.</p>{% endif %}
     <a class="action" href="{{ url_for('academy') }}">Открыть Academy</a>
   </article>
   <article class="folder case"><span class="tab">Материалы дела</span>
-    {% set next = progression.next_mission %}
+    {% set next = (missions|selectattr('status', 'equalto', 'IN_PROGRESS')|first|default(none))
+      or (missions|selectattr('status', 'equalto', 'AVAILABLE')|first|default(none))
+      or (missions|selectattr('status', 'equalto', 'LOCKED')|first|default(none)) %}
     {% if next %}<h2 lang="en">{{ next.mission.title }}</h2><p>{{ mission_labels[next.status] }}</p>
     {% if next.missing %}<p>Для открытия:</p><ul>{% for check in next.missing %}
     <li>{% if check.rule.kind == 'skill' %}<a href="{{ url_for('study', skill=check.rule.key) }}">{{ check.label }}</a>
@@ -26,24 +31,28 @@
 </div>
 <h2 class="section-title">Сводка профиля</h2>
 <dl class="stats">
-  <div><dt>Изучено языковых навыков</dt><dd>{{ profile.completed_lessons }}</dd></div>
-  <div><dt>Завершено миссий</dt><dd>{{ profile.completed_missions }}</dd></div>
-  <div><dt>Записей в словаре</dt><dd>{{ profile.vocabulary_size }}</dd></div>
-  <div><dt>Опыт</dt><dd>{{ progression.xp }} XP</dd></div>
-  <div><dt>Освоено на практике</dt><dd>{{ progression.mastered }}</dd></div>
+  <div><dt>Изучено языковых навыков</dt><dd>{{ learned }}</dd></div>
+  <div><dt>Завершено миссий</dt><dd>{{ completed }}</dd></div>
+  <div><dt>Записей в словаре</dt><dd>{{ user.vocabulary|length }}</dd></div>
+  <div><dt>Опыт</dt><dd>{{ xp }} XP</dd></div>
+  <div><dt>Освоено на практике</dt><dd>{{ mastered }}</dd></div>
 </dl>
 <h2 class="section-title">Результаты итоговых тестов</h2>
-{% for title, number, score in academy.results %}
+{% for title, number, score in academy.results|default([]) %}
 <p>{{ title }} · попытка {{ number }} · <strong>{{ score }}%</strong></p>
 {% else %}<p>Завершённых тестов пока нет.</p>{% endfor %}
 <section class="panel"><h2>Последний разбор английского</h2>
+{% set latest = language.latest or (reports|first|default(none)) %}
 {% if latest %}
-<p>{{ latest.conversation.mission.title }} · {{ 'Демонстрационный Mock' if latest.mode == 'mock' else 'OpenAI' }} ·
+<p>{{ latest.conversation.mission.title }} · {{ 'Демонстрационный Mock' if latest.mode == 'mock' else ('OpenAI' if latest.mode == 'openai' else 'Режим не указан') }} ·
 {{ latest.language_score|string + '/100' if latest.language_score is not none else 'Недостаточно данных для общего балла' }}</p>
-{% for key, n in frequent %}<p>{{ error_labels[key] }} · {{ n }}</p>{% endfor %}
-{% if trend is not none %}<p>Изменение по той же миссии и критериям · {{ '%+d'|format(trend) }} баллов.</p>{% endif %}
-{% set lessons = latest.details.analysis.recommended_lesson_ids %}
-{% if lessons %}<a href="{{ url_for('study', skill=lessons[0]) }}">Повторить · {{ modules[lessons[0]].title }}</a>{% endif %}
+{% for category in language.categories %}
+<p>{{ category.label }} · {{ category.count }}</p>
+{% endfor %}
+{% if language.trend is not none %}<p>Изменение по той же миссии и критериям · {{ '%+d'|format(language.trend) }} баллов.</p>{% endif %}
+{% set analysis = (latest.details or {}).get('analysis') or {} %}
+{% set lessons = analysis.get('recommended_lesson_ids') or [] %}
+{% if lessons and lessons[0] in modules %}<a href="{{ url_for('study', skill=lessons[0]) }}">Повторить · {{ modules[lessons[0]].title }}</a>{% endif %}
 <p><a class="action" href="{{ url_for('case_report', cid=latest.conversation_id) }}?report_id={{ latest.id }}">Последний отчёт</a></p>
 {% else %}<p>Завершите расследование и запустите анализ на странице итогов.</p>{% endif %}</section>
 {% endblock %}

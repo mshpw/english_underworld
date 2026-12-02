@@ -22,8 +22,10 @@ templates = Jinja2Templates(directory=APP_DIR / "templates")
 @router.get("/")
 def dashboard(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
     data = learning_overview(session, user.id)
+    #data.update(action=next_action(data, request.app.state.settings.evaluator_provider), user=user,
+                #modules=MODULES, mission_labels=MISSION_LABELS)
     data.update(action=next_action(data, request.app.state.settings.evaluator_provider), user=user,
-                modules=MODULES, mission_labels=MISSION_LABELS)
+            profile=user, modules=MODULES, mission_labels=MISSION_LABELS)
     return templates.TemplateResponse(request, "dashboard.html", data)
 
 
